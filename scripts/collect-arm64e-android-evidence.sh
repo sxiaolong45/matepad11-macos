@@ -39,6 +39,29 @@ section 'Kernel and page size' sh -c '
   getconf PAGE_SIZE 2>/dev/null || printf "PAGE_SIZE unavailable\n"
 '
 
+section 'CPU topology and identification' sh -c '
+  for name in present possible online; do
+    path="/sys/devices/system/cpu/$name"
+    if [ -r "$path" ]; then
+      printf "%s=" "$name"
+      cat "$path"
+    fi
+  done
+  for cpu in /sys/devices/system/cpu/cpu[0-9]*; do
+    [ -d "$cpu" ] || continue
+    id=${cpu##*cpu}
+    printf "cpu%s" "$id"
+    for reg in midr_el1 revidr_el1 aidr_el1; do
+      path="$cpu/regs/identification/$reg"
+      if [ -r "$path" ]; then
+        printf " %s=" "$reg"
+        cat "$path"
+      fi
+    done
+    printf "\\n"
+  done
+'
+
 section 'Device tree identity' sh -c '
   if [ -r /proc/device-tree/model ]; then
     printf "model="

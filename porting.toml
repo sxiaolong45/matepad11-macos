@@ -704,3 +704,8 @@ result = "The catalog lists DBY-W09 as a community SM8250 device and sheng-macos
 kind = "source"
 reference = "https://documentation-service.arm.com/static/64ac62b4df6cd61d528c60a0#page=26"
 result = "Arm's Cortex-A77 manual lists the LDAPR instruction as the implemented Armv8.3 extension and does not identify PAuth as implemented; this is a concern requiring a Kryo 585 hardware measurement, not proof of absence."
+
+[[area.evidence]]
+kind = "source"
+reference = "https://www.kernel.org/doc/html/latest/arch/arm64/cpu-feature-registers.html"
+result = "Linux may mask CPU feature fields or export the system-wide safe value to userspace; its CPU identification sysfs files expose MIDR, REVIDR and AIDR, not raw per-core ISAR feature registers. Android-side feature output is preliminary and cannot satisfy the per-core EL1 PAC gate."
