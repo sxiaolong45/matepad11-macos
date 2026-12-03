@@ -1,5 +1,8 @@
 # UniXNU on the Huawei MatePad 11 (dby-w09)
 
+Project goal: build on the verified iPadOS 17.7.11 port and investigate macOS 27 on DBY-W09.
+macOS is not yet configured or boot-tested on this device.
+
 Device repository for the **DBY-W09** (Huawei MatePad 11, Qualcomm SM8250 / kona). It carries
 the board description, the board device tree and XNU patch order, the kernel defconfig, the board
 package and build scripts, the firmware selection, the partition layout and the porting record.
@@ -134,6 +137,7 @@ firmware tree `WQSQW/uefi-dby_w09@423e222`). See
 | CPU | eight cores up as two clusters (`unixnu,cluster-type` E on cpu0-3, P on cpu4-7, `MAX_CPU_CLUSTERS 2`, `__ARM_AMP__`), EPSS frequency votes issued by `package/CpuFreqProbe.cpp` |
 | GPU | not ported; the current frames are CPU-rendered scanout |
 | Audio, network, camera | not started |
+| macOS 27 | not configured; the target's arm64e/PAC support must be verified on hardware first |
 
 ## Firmware boot message
 
