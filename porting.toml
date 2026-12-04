@@ -685,10 +685,10 @@ paths = ["board.toml", "dts/dby_w09.dts", "package/*", "scripts/*arm64e*"]
 inputs = ["DBY-W09 uses the SM8250/Kryo 585 platform with Cortex-A77/A55-class cores. The existing board profile and hardware evidence target iPadOS 17.7.11, not macOS.", "UniXNU's current macOS 27 profile is arm64e and requires native pointer authentication on every enabled core, including usable key registers at EL1 and PAC instructions that do not trap."]
 configuration = ["No macOS OS override or macOS defconfig is configured. Keep board.os_profile = ipados-17.7.11-21H461 until the per-core arm64e hardware gate passes; do not select the macOS profile based only on shared ARM64 or SM8250 support."]
 procedure = ["Run scripts/collect-arm64e-android-evidence.sh after establishing an authorized ADB session; it prints read-only model, firmware, device-tree and userspace CPU-feature evidence to stdout without collecting the Android serial.", "Treat Android-visible ID-register reads as preliminary only: Linux HWCAP_CPUID/MRS emulation returns a safe system-wide feature value and may mask fields, while per-CPU sysfs exposes MIDR/REVIDR/AIDR rather than raw per-core ISAR registers.", "Collect ID_AA64ISAR1_EL1 and ID_AA64ISAR2_EL1 on all eight cores in the XNU probe using the pinned source's cpu_broadcast_xcall() pattern; give each CPU a distinct result slot and record the completed-call count plus MPIDR.", "For every core, verify the required address and generic PAC feature fields, safely read/write back the five PAC key registers, and execute PACIA/AUTIA tests without an EL2 trap; add exception recovery before attempting any operation that could trap.", "If any core lacks required PAC support or the EL1 tests fail, stop the macOS 27 port. If all pass, add a separate macOS override and defconfig, then adapt the macOS profile and board drivers in staged, recoverable builds."]
-findings = ["The arm64e gate has no device evidence in this record. Arm's official Cortex-A77 and Cortex-A55 manuals identify LDAPR as the Armv8.3 instruction implemented by those cores but do not identify pointer authentication; this strengthens the hardware compatibility concern, but does not prove that Qualcomm's Kryo 585 SoC does not expose PAuth through its custom implementation or firmware.", "The UniXNU device catalog lists DBY-W09 as a community port whose generated device page records iPadOS 17.7.11; the catalog's macOS device entry is sheng-macos on SM8550. Neither entry establishes macOS support on DBY-W09.", "The Mac USB registry detected Huawei DBY-W09, but the locally downloaded Android platform-tools reported an empty `adb devices -l` list. No on-device capability or PAC test has run; this distinguishes physical USB detection from an active ADB session.", "scripts/collect-arm64e-android-evidence.sh is a host-side, read-only collector for Android model, firmware, device-tree and userspace CPU-feature evidence. It does not replace the per-core EL1 PAC probe."]
+findings = ["Termux output supplied for the tablet reports MIDR 0x51df805e on cpu0-3 and 0x411fd0d0 on cpu4-7, with CPUs 0-7 online. `/proc/cpuinfo` contains no `paca` or `pacg` flag, but this Android kernel is 4.19.157-perf and its CPU identification sysfs directory exposes only MIDR and REVIDR, not raw per-core ISAR registers. Treat missing flags as a negative but inconclusive Linux ABI observation: this old vendor kernel may omit or disable PAC HWCAP reporting, so it does not by itself prove the hardware lacks PAuth.", "The CPU4-7 MIDR implementer/part fields identify Arm Cortex-A77 (0x41 / 0xD0D). Arm's Cortex-A77 TRM specifies ID_AA64ISAR1_EL1 = 0x0000000000100001, with bits [19:4] RES0; consequently APA and API are zero, and GPA/GPI are also RES0. Arm's architecture reference says implemented PAuth must report nonzero address-authentication and generic-authentication ID fields. Thus the A77 cores do not implement FEAT_PAuth; because the current board brings all eight CPUs online, its current arm64e configuration fails the mandatory all-enabled-cores PAC gate. This conclusion comes from the core's documented ID register, not the inconclusive Android 4.19 HWCAP omission.", "Cortex-A55 documentation likewise does not list PAuth in ID_AA64ISAR1_EL1; the Qualcomm-implementer cpu0-3 are recorded separately as unverified because their exact feature register values are not exposed by this Android kernel.", "The UniXNU device catalog lists DBY-W09 as a community port whose generated device page records iPadOS 17.7.11; the catalog's macOS device entry is sheng-macos on SM8550. Neither entry establishes macOS support on DBY-W09.", "The Linux-side evidence remains preliminary and does not replace per-core EL1 testing for the Qualcomm-implementer CPUs. scripts/collect-arm64e-android-evidence.sh is a host-side, read-only collector for Android model, firmware, device-tree and userspace CPU-feature evidence."]
 completion = ["The target unit has a saved, per-core capability-register dump and EL1 PAC test result establishing whether the exact SM8250 configuration meets UniXNU's arm64e requirements."]
 limits = ["No macOS profile has been added to this board. The existing iPadOS 17.7.11 boot path remains the only configured and evidenced system.", "The CPU core family documents alone cannot establish PAuth exposure through this SoC and firmware; the target hardware test is a hard prerequisite."]
-next_action = ["Establish an ADB session and collect read-only model, firmware, Android device-tree and userspace CPU-feature evidence. Then prepare a separate read-only EL1 probe on the already validated UniXNU boot chain to capture ID_AA64ISAR1_EL1 and ID_AA64ISAR2_EL1 on every core and test PAC key-register access and PAC instructions before editing board.toml or building a macOS image."]
+next_action = ["Do not build or flash an arm64e macOS 27 image with the current all-eight-core configuration: Cortex-A77 cpu4-7 lack FEAT_PAuth. If exploring a restricted CPU set, first establish PAC support on Qualcomm-implementer cpu0-3 and prove UniXNU can boot with the A77 cluster disabled; otherwise stop the macOS 27 arm64e path for this board."]
 
 [[area.evidence]]
 kind = "source"
@@ -714,6 +714,33 @@ result = "Arm's Cortex-A55 manual lists LDAPR among the Armv8.3-A instructions i
 kind = "source"
 reference = "https://www.kernel.org/doc/html/latest/arch/arm64/cpu-feature-registers.html"
 result = "Linux advertises EL0 MRS emulation with HWCAP_CPUID, masks invisible or implementation-defined feature fields, and returns a safe system-wide value for feature registers; per-CPU sysfs exposes MIDR, REVIDR and AIDR, not raw per-core ISAR registers. Android-side values are preliminary and cannot satisfy the per-core EL1 PAC gate."
+
+[[area.evidence]]
+kind = "device"
+reference = "reports/arm64e-termux-2026-12-04.txt"
+revision = "6f132a2c96a088e283388b855b8dd43d1a967b37"
+command = "cat /sys/devices/system/cpu/cpuN/regs/identification/midr_el1; grep -iE 'paca|pacg' /proc/cpuinfo; uname -a; ls -la /sys/devices/system/cpu/cpu0/regs/identification; cat /sys/devices/system/cpu/online"
+result = "Linux localhost 4.19.157-perf #13 SMP PREEMPT aarch64; CPUs 0-7 online. cpu0-3 MIDR=0x51df805e; cpu4-7 MIDR=0x411fd0d0. grep returned no paca/pacg matches. cpu0 identification sysfs lists only midr_el1 and revidr_el1. This is inconclusive about physical PAuth because the old vendor kernel may not expose or enable PAC HWCAPs; it is not an EL1 capability test."
+
+[[area.evidence]]
+kind = "source"
+reference = "https://docs.kernel.org/arch/arm64/elf_hwcaps.html"
+result = "Linux documents HWCAP_PACA as address authentication implied by ID_AA64ISAR1_EL1 APA/API and HWCAP_PACG as generic authentication implied by GPA/GPI. The supplied Android 4.19 output lacks both names, but that kernel's PAC HWCAP configuration/backports have not been checked, so absence is preliminary evidence only."
+
+[[area.evidence]]
+kind = "source"
+reference = "https://documentation-service.arm.com/static/64ac62b4df6cd61d528c60a0#page=191"
+result = "Arm Cortex-A77 TRM gives ID_AA64ISAR1_EL1 reset value 0x0000000000100001 and marks bits [19:4] RES0, so APA/API are zero; bits [63:24] are also RES0, so GPA/GPI are zero. The Cortex-A77 implementation therefore does not implement FEAT_PAuth."
+
+[[area.evidence]]
+kind = "source"
+reference = "https://support.arm.com/documentation/ddi0487/maa/-Part-D-The-AArch64-System-Level-Architecture/-Chapter-D8-The-AArch64-Virtual-Memory-System-Architecture/-D8-10-Pointer-authentication?lang=en"
+result = "Arm's architecture reference states that when PAuth is implemented, exactly one address-authentication field (API/APA/APA3) and exactly one generic-authentication field (GPI/GPA/GPA3) is nonzero; all are zero otherwise."
+
+[[area.evidence]]
+kind = "source"
+reference = "https://lkml.iu.edu/2203.2/01745.html"
+result = "Linux arm64 cputype.h maps MIDR part 0xD0D and Arm implementer 0x41 to Cortex-A77; the tablet reports MIDR 0x411fd0d0 on cpu4-7."
 
 [[area.evidence]]
 kind = "source"

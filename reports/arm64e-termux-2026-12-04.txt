@@ -1,0 +1,25 @@
+# Android/Termux arm64e preliminary evidence
+
+Source: command output supplied by the device owner for Huawei MatePad 11 (DBY-W09 / SM8250).
+No Android serial number or other device identifier is included.
+
+Commands represented by the supplied output:
+
+- `cat /sys/devices/system/cpu/cpuN/regs/identification/midr_el1` for CPU0 through CPU7
+- `grep -iE 'paca|pacg' /proc/cpuinfo`
+- `uname -a`
+- `ls -la /sys/devices/system/cpu/cpu0/regs/identification`
+- `cat /sys/devices/system/cpu/online`
+
+Observed results:
+
+- Kernel: `Linux localhost 4.19.157-perf #13 SMP PREEMPT Mon Sep 21 23:19:54 CST 2026 aarch64`
+- CPU0-3 MIDR: `0x0000000051df805e`
+- CPU4-7 MIDR: `0x00000000411fd0d0`
+- CPUs online: `0-7`
+- `/proc/cpuinfo` has no `paca` or `pacg` match.
+- CPU0 identification sysfs contains `midr_el1` and `revidr_el1` only.
+
+Interpretation: Android 4.19 does not expose the per-core ISAR registers needed to establish
+PAuth. Missing HWCAP flags are preliminary, inconclusive evidence and do not replace per-core
+EL1 PAC register and instruction tests.
